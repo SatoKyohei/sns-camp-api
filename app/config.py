@@ -21,11 +21,7 @@ class Settings(BaseSettings):
 
     @property
     def database_url_without_db(self) -> str:
-        return (
-            f"mysql+pymysql://{self.db_user}:{self.db_password}"
-            f"@{self.db_host}:{self.db_port}"
-            "?charset=utf8mb4"
-        )
+        return f"mysql+pymysql://{self.db_user}:{self.db_password}" f"@{self.db_host}:{self.db_port}" "?charset=utf8mb4"
 
 
 settings = Settings()

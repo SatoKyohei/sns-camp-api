@@ -16,18 +16,13 @@ router = APIRouter(prefix="/api/v1", tags=["posts"])
 def _post_to_response(post: Post, current_user_id: int, db: Session) -> dict:
     user = db.query(User).filter(User.id == post.user_id).first()
     like_count = db.query(func.count(Like.id)).filter(Like.post_id == post.id).scalar()
-    is_liked = (
-        db.query(Like)
-        .filter(Like.post_id == post.id, Like.user_id == current_user_id)
-        .first()
-        is not None
-    )
+    is_liked = db.query(Like).filter(Like.post_id == post.id, Like.user_id == current_user_id).first() is not None
     return PostResponse(
         id=post.id,
         user_id=post.user_id,
         content=post.content,
-        username=user.username,
-        display_name=user.display_name,
+        username=user.username if user else "",
+        display_name=user.display_name if user else "",
         like_count=like_count,
         is_liked=is_liked,
         created_at=post.created_at,
@@ -40,7 +35,7 @@ def create_post(
     req: PostCreateRequest,
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     post = Post(user_id=current_user_id, content=req.content)
     db.add(post)
     db.commit()
@@ -53,7 +48,7 @@ def get_post(
     post_id: int,
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(
@@ -69,7 +64,7 @@ def update_post(
     req: PostUpdateRequest,
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(
@@ -92,7 +87,7 @@ def delete_post(
     post_id: int,
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(
@@ -114,28 +109,24 @@ def get_public_timeline(
     db: Session = Depends(get_db),
     limit: int = Query(default=20, le=100, ge=1),
     offset: int = Query(default=0, ge=0),
-):
-    posts = (
-        db.query(Post)
-        .order_by(Post.created_at.desc())
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
+) -> dict:
+    posts = db.query(Post).order_by(Post.created_at.desc()).offset(offset).limit(limit).all()
     result = []
     for post in posts:
         user = db.query(User).filter(User.id == post.user_id).first()
         like_count = db.query(func.count(Like.id)).filter(Like.post_id == post.id).scalar()
-        result.append({
-            "id": post.id,
-            "user_id": post.user_id,
-            "content": post.content,
-            "username": user.username if user else None,
-            "display_name": user.display_name if user else None,
-            "like_count": like_count,
-            "created_at": post.created_at.isoformat(),
-            "updated_at": post.updated_at.isoformat(),
-        })
+        result.append(
+            {
+                "id": post.id,
+                "user_id": post.user_id,
+                "content": post.content,
+                "username": user.username if user else None,
+                "display_name": user.display_name if user else None,
+                "like_count": like_count,
+                "created_at": post.created_at.isoformat(),
+                "updated_at": post.updated_at.isoformat(),
+            }
+        )
     return {"data": result}
 
 
@@ -146,16 +137,10 @@ def get_timeline(
     limit: int = Query(default=20, le=100, ge=1),
     offset: int = Query(default=0, ge=0),
     filter: str = Query(default="all"),
-):
+) -> dict:
     query = db.query(Post)
     if filter == "following":
-        following_ids = (
-            db.query(Follow.following_id)
-            .filter(Follow.follower_id == current_user_id)
-            .subquery()
-        )
-        query = query.filter(
-            (Post.user_id.in_(following_ids)) | (Post.user_id == current_user_id)
-        )
+        following_ids = db.query(Follow.following_id).filter(Follow.follower_id == current_user_id).scalar_subquery()
+        query = query.filter((Post.user_id.in_(following_ids)) | (Post.user_id == current_user_id))
     posts = query.order_by(Post.created_at.desc()).offset(offset).limit(limit).all()
     return {"data": [_post_to_response(p, current_user_id, db) for p in posts]}

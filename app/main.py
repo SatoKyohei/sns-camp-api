@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from typing import AsyncGenerator
 
 from app.config import settings
 from app.database.session import init_db
@@ -11,7 +12,7 @@ from app.routers import auth, likes, posts, users
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         init_db()
     except Exception as e:
@@ -37,7 +38,7 @@ app.include_router(likes.router)
 
 
 @app.exception_handler(ValidationError)
-async def validation_exception_handler(request: Request, exc: ValidationError):
+async def validation_exception_handler(request: Request, exc: ValidationError) -> JSONResponse:
     return JSONResponse(
         status_code=400,
         content={
@@ -50,5 +51,5 @@ async def validation_exception_handler(request: Request, exc: ValidationError):
 
 
 @app.get("/health")
-def health():
+def health() -> dict:
     return {"status": "ok"}

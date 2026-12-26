@@ -19,7 +19,7 @@ def get_user_profile(
     username: str,
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     user = db.query(User).filter(User.username == username).first()
     if not user:
         raise HTTPException(
@@ -27,16 +27,10 @@ def get_user_profile(
             detail={"code": "NOT_FOUND", "message": "ユーザが見つかりません"},
         )
 
-    followers_count = (
-        db.query(func.count(Follow.id)).filter(Follow.following_id == user.id).scalar()
-    )
-    following_count = (
-        db.query(func.count(Follow.id)).filter(Follow.follower_id == user.id).scalar()
-    )
+    followers_count = db.query(func.count(Follow.id)).filter(Follow.following_id == user.id).scalar()
+    following_count = db.query(func.count(Follow.id)).filter(Follow.follower_id == user.id).scalar()
     is_following = (
-        db.query(Follow)
-        .filter(Follow.follower_id == current_user_id, Follow.following_id == user.id)
-        .first()
+        db.query(Follow).filter(Follow.follower_id == current_user_id, Follow.following_id == user.id).first()
         is not None
     )
 
@@ -59,7 +53,7 @@ def get_user_posts(
     db: Session = Depends(get_db),
     limit: int = Query(default=20, le=100, ge=1),
     offset: int = Query(default=0, ge=0),
-):
+) -> dict:
     user = db.query(User).filter(User.username == username).first()
     if not user:
         raise HTTPException(
@@ -78,15 +72,8 @@ def get_user_posts(
 
     result = []
     for post in posts:
-        like_count = (
-            db.query(func.count(Like.id)).filter(Like.post_id == post.id).scalar()
-        )
-        is_liked = (
-            db.query(Like)
-            .filter(Like.post_id == post.id, Like.user_id == current_user_id)
-            .first()
-            is not None
-        )
+        like_count = db.query(func.count(Like.id)).filter(Like.post_id == post.id).scalar()
+        is_liked = db.query(Like).filter(Like.post_id == post.id, Like.user_id == current_user_id).first() is not None
         result.append(
             PostResponse(
                 id=post.id,
@@ -109,7 +96,7 @@ def follow_user(
     username: str,
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     target = db.query(User).filter(User.username == username).first()
     if not target:
         raise HTTPException(
@@ -121,11 +108,7 @@ def follow_user(
             status_code=400,
             detail={"code": "VALIDATION_ERROR", "message": "自分自身をフォローすることはできません"},
         )
-    existing = (
-        db.query(Follow)
-        .filter(Follow.follower_id == current_user_id, Follow.following_id == target.id)
-        .first()
-    )
+    existing = db.query(Follow).filter(Follow.follower_id == current_user_id, Follow.following_id == target.id).first()
     if existing:
         raise HTTPException(
             status_code=400,
@@ -143,18 +126,14 @@ def unfollow_user(
     username: str,
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     target = db.query(User).filter(User.username == username).first()
     if not target:
         raise HTTPException(
             status_code=404,
             detail={"code": "NOT_FOUND", "message": "ユーザが見つかりません"},
         )
-    follow = (
-        db.query(Follow)
-        .filter(Follow.follower_id == current_user_id, Follow.following_id == target.id)
-        .first()
-    )
+    follow = db.query(Follow).filter(Follow.follower_id == current_user_id, Follow.following_id == target.id).first()
     if not follow:
         raise HTTPException(
             status_code=400,
@@ -172,26 +151,16 @@ def get_followers(
     db: Session = Depends(get_db),
     limit: int = Query(default=20, le=100, ge=1),
     offset: int = Query(default=0, ge=0),
-):
+) -> dict:
     user = db.query(User).filter(User.username == username).first()
     if not user:
         raise HTTPException(
             status_code=404,
             detail={"code": "NOT_FOUND", "message": "ユーザが見つかりません"},
         )
-    follower_ids = (
-        db.query(Follow.follower_id)
-        .filter(Follow.following_id == user.id)
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
-    followers = (
-        db.query(User).filter(User.id.in_([fid for (fid,) in follower_ids])).all()
-    )
-    return {
-        "data": [UserResponse.model_validate(f).model_dump() for f in followers]
-    }
+    follower_ids = db.query(Follow.follower_id).filter(Follow.following_id == user.id).offset(offset).limit(limit).all()
+    followers = db.query(User).filter(User.id.in_([fid for (fid,) in follower_ids])).all()
+    return {"data": [UserResponse.model_validate(f).model_dump() for f in followers]}
 
 
 @router.get("/{username}/following")
@@ -201,7 +170,7 @@ def get_following(
     db: Session = Depends(get_db),
     limit: int = Query(default=20, le=100, ge=1),
     offset: int = Query(default=0, ge=0),
-):
+) -> dict:
     user = db.query(User).filter(User.username == username).first()
     if not user:
         raise HTTPException(
@@ -209,15 +178,7 @@ def get_following(
             detail={"code": "NOT_FOUND", "message": "ユーザが見つかりません"},
         )
     following_ids = (
-        db.query(Follow.following_id)
-        .filter(Follow.follower_id == user.id)
-        .offset(offset)
-        .limit(limit)
-        .all()
+        db.query(Follow.following_id).filter(Follow.follower_id == user.id).offset(offset).limit(limit).all()
     )
-    followings = (
-        db.query(User).filter(User.id.in_([fid for (fid,) in following_ids])).all()
-    )
-    return {
-        "data": [UserResponse.model_validate(f).model_dump() for f in followings]
-    }
+    followings = db.query(User).filter(User.id.in_([fid for (fid,) in following_ids])).all()
+    return {"data": [UserResponse.model_validate(f).model_dump() for f in followings]}

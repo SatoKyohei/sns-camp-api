@@ -19,7 +19,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 @router.post("/register", status_code=201)
-def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
+def register(req: UserRegisterRequest, db: Session = Depends(get_db)) -> dict:
     if db.query(User).filter(User.username == req.username).first():
         raise HTTPException(
             status_code=400,
@@ -51,7 +51,7 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login")
-def login(req: UserLoginRequest, db: Session = Depends(get_db)):
+def login(req: UserLoginRequest, db: Session = Depends(get_db)) -> dict:
     user = db.query(User).filter(User.email == req.email).first()
     if not user or not pwd_context.verify(req.password, user.password_hash):
         raise HTTPException(
@@ -75,7 +75,7 @@ def login(req: UserLoginRequest, db: Session = Depends(get_db)):
 def get_me(
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     user = db.query(User).filter(User.id == current_user_id).first()
     if not user:
         raise HTTPException(

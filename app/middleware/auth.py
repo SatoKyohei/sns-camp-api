@@ -26,9 +26,7 @@ def get_current_user_id(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> int:
     try:
-        payload = jwt.decode(
-            credentials.credentials, settings.jwt_secret, algorithms=[ALGORITHM]
-        )
+        payload = jwt.decode(credentials.credentials, settings.jwt_secret, algorithms=[ALGORITHM])
         user_id: int | None = payload.get("user_id")
         if user_id is None:
             raise HTTPException(

@@ -15,7 +15,7 @@ def like_post(
     post_id: int,
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(
@@ -27,11 +27,7 @@ def like_post(
             status_code=400,
             detail={"code": "VALIDATION_ERROR", "message": "自分の投稿にはいいねできません"},
         )
-    existing = (
-        db.query(Like)
-        .filter(Like.user_id == current_user_id, Like.post_id == post_id)
-        .first()
-    )
+    existing = db.query(Like).filter(Like.user_id == current_user_id, Like.post_id == post_id).first()
     if existing:
         raise HTTPException(
             status_code=400,
@@ -42,9 +38,7 @@ def like_post(
     db.add(like)
     db.commit()
 
-    like_count = (
-        db.query(func.count(Like.id)).filter(Like.post_id == post_id).scalar()
-    )
+    like_count = db.query(func.count(Like.id)).filter(Like.post_id == post_id).scalar()
     return {"data": {"message": "いいねしました", "like_count": like_count}}
 
 
@@ -53,18 +47,14 @@ def unlike_post(
     post_id: int,
     current_user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-):
+) -> dict:
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(
             status_code=404,
             detail={"code": "NOT_FOUND", "message": "投稿が見つかりません"},
         )
-    like = (
-        db.query(Like)
-        .filter(Like.user_id == current_user_id, Like.post_id == post_id)
-        .first()
-    )
+    like = db.query(Like).filter(Like.user_id == current_user_id, Like.post_id == post_id).first()
     if not like:
         raise HTTPException(
             status_code=400,
@@ -73,7 +63,5 @@ def unlike_post(
     db.delete(like)
     db.commit()
 
-    like_count = (
-        db.query(func.count(Like.id)).filter(Like.post_id == post_id).scalar()
-    )
+    like_count = db.query(func.count(Like.id)).filter(Like.post_id == post_id).scalar()
     return {"data": {"message": "いいねを解除しました", "like_count": like_count}}

@@ -1,5 +1,6 @@
 from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
+from typing import Generator
 
 from app.config import settings
 from app.models.base import Base
@@ -10,8 +11,7 @@ def _ensure_database_exists() -> None:
     with engine.connect() as conn:
         conn.execute(
             text(
-                f"CREATE DATABASE IF NOT EXISTS {settings.db_name} "
-                "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+                f"CREATE DATABASE IF NOT EXISTS {settings.db_name} " "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
             )
         )
         conn.commit()
@@ -33,7 +33,7 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
-def get_db():
+def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
